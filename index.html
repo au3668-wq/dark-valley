@@ -1,0 +1,3219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LuckOS — Web Operating System</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       LUCKOS DESIGN TOKENS & THEME VARIABLES (Blue, White, Red, Purple)
+       ========================================================================== */
+    :root {
+      --luck-blue: #1d4ed8;
+      --luck-blue-dark: #0f172a;
+      --luck-blue-mid: #1e3a8a;
+      --luck-purple: #6d28d9;
+      --luck-purple-light: #8b5cf6;
+      --luck-red: #dc2626;
+      --luck-red-hover: #b91c1c;
+      --luck-white: #ffffff;
+      --luck-surface: #f8fafc;
+      --luck-surface-alt: #eef2ff;
+      --luck-border: #cbd5e1;
+      --luck-text: #0f172a;
+      --luck-text-muted: #475569;
+      --luck-header-bg: linear-gradient(135deg, #1e3a8a 0%, #5b21b6 65%, #991b1b 100%);
+      --luck-taskbar-bg: rgba(15, 23, 42, 0.92);
+      --luck-wallpaper: radial-gradient(circle at 20% 25%, #2563eb 0%, #4c1d95 48%, #0f172a 88%),
+                        linear-gradient(135deg, #1d4ed8 0%, #6d28d9 50%, #dc2626 100%);
+      --luck-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.18);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    /* Alternate Theme Presets configurable in Settings */
+    body.theme-frost {
+      --luck-surface: #ffffff;
+      --luck-surface-alt: #f1f5f9;
+      --luck-header-bg: linear-gradient(90deg, #1d4ed8 0%, #7c3aed 100%);
+      --luck-taskbar-bg: rgba(30, 27, 75, 0.94);
+    }
+
+    body.theme-crimson {
+      --luck-header-bg: linear-gradient(135deg, #0f172a 0%, #6d28d9 50%, #dc2626 100%);
+      --luck-taskbar-bg: rgba(17, 12, 34, 0.95);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input, textarea, select, [contenteditable="true"] {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--luck-text);
+      background: #090d16;
+    }
+
+    /* ==========================================================================
+       1. ANIMATED STARTUP / BOOT SCREEN
+       ========================================================================== */
+    #boot-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--luck-white);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #boot-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .boot-logo-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      animation: bootFloat 2.2s ease-in-out infinite;
+    }
+
+    .boot-glow {
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #2563eb, #7c3aed, #dc2626, #ffffff, #2563eb);
+      filter: blur(16px);
+      opacity: 0.7;
+      animation: spinSlow 3.5s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes bootFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.03); }
+    }
+
+    .boot-title {
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0 0 6px;
+      background: linear-gradient(90deg, #ffffff 0%, #93c5fd 45%, #c4b5fd 75%, #fca5a5 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .boot-subtitle {
+      font-size: 0.875rem;
+      color: #cbd5e1;
+      margin-bottom: 28px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .boot-bar-container {
+      width: min(320px, 80vw);
+      height: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      margin-bottom: 14px;
+    }
+
+    .boot-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2563eb, #7c3aed, #dc2626);
+      border-radius: 999px;
+      transition: width 0.15s linear;
+    }
+
+    .boot-status {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      margin-bottom: 20px;
+    }
+
+    .boot-skip-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .boot-skip-btn:hover {
+      background: var(--luck-red);
+      border-color: var(--luck-red);
+    }
+
+    /* ==========================================================================
+       2. DESKTOP WORKSPACE & ICONS
+       ========================================================================== */
+    #desktop {
+      position: relative;
+      width: 100vw;
+      height: calc(100vh - 46px);
+      background: var(--luck-wallpaper);
+      background-size: cover;
+      background-position: center;
+      overflow: hidden;
+    }
+
+    /* Subtle decorative geometric watermark in center of desktop */
+    #desktop-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0.14;
+    }
+
+    #desktop-watermark svg {
+      width: 220px;
+      height: 220px;
+    }
+
+    #desktop-watermark span {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.12em;
+      margin-top: 8px;
+    }
+
+    /* Drag-and-drop overlay */
+    #drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 95000;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    #drop-overlay.active {
+      display: flex;
+    }
+
+    .drop-card {
+      border: 3px dashed #60a5fa;
+      background: rgba(30, 27, 75, 0.9);
+      color: #ffffff;
+      padding: 40px 56px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Desktop Icons Grid */
+    #desktop-icons {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 10px;
+      padding: 14px;
+      height: 100%;
+      width: fit-content;
+    }
+
+    .desktop-icon {
+      width: 86px;
+      padding: 8px 4px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .desktop-icon.selected {
+      background: rgba(37, 99, 235, 0.42);
+      border-color: rgba(147, 197, 253, 0.75);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .desktop-icon:active {
+      transform: scale(0.96);
+    }
+
+    .desktop-icon-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 6px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+
+    .desktop-icon-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       3. WINDOWS-STYLE WINDOW MANAGER
+       ========================================================================== */
+    #window-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .os-window {
+      position: absolute;
+      background: var(--luck-surface);
+      border-radius: 10px;
+      box-shadow: var(--luck-shadow);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+      min-width: 290px;
+      min-height: 210px;
+      animation: winOpen 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes winOpen {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .os-window.minimized {
+      display: none !important;
+    }
+
+    .os-window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 0;
+    }
+
+    .os-window.focused {
+      box-shadow: 0 22px 50px -8px rgba(15, 23, 42, 0.72), 0 0 0 2px #7c3aed;
+    }
+
+    /* Title Bar */
+    .win-titlebar {
+      height: 36px;
+      background: var(--luck-header-bg);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 0 12px;
+      cursor: move;
+      flex-shrink: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .os-window:not(.focused) .win-titlebar {
+      background: linear-gradient(90deg, #334155 0%, #475569 100%);
+    }
+
+    .win-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .win-title-text {
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .win-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .win-btn {
+      width: 28px;
+      height: 24px;
+      border: none;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .win-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .win-btn.close {
+      background: rgba(220, 38, 38, 0.82);
+    }
+
+    .win-btn.close:hover {
+      background: #ef4444;
+    }
+
+    .win-body {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background: var(--luck-surface);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 8-Directional Resize Handles */
+    .resize-handle {
+      position: absolute;
+      z-index: 20;
+    }
+    .resize-n { top: 0; left: 6px; right: 6px; height: 5px; cursor: ns-resize; }
+    .resize-s { bottom: 0; left: 6px; right: 6px; height: 5px; cursor: ns-resize; }
+    .resize-e { top: 6px; bottom: 6px; right: 0; width: 5px; cursor: ew-resize; }
+    .resize-w { top: 6px; bottom: 6px; left: 0; width: 5px; cursor: ew-resize; }
+    .resize-nw { top: 0; left: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+    .resize-ne { top: 0; right: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+    .resize-sw { bottom: 0; left: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+    .resize-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+
+    /* ==========================================================================
+       4. WINDOWS-STYLE TASKBAR & TWO-COLUMN START MENU
+       ========================================================================== */
+    #taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 46px;
+      background: var(--luck-taskbar-bg);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      z-index: 9000;
+    }
+
+    #start-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: linear-gradient(135deg, #2563eb 0%, #7c3aed 65%, #dc2626 100%);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.45);
+      transition: transform 0.12s, filter 0.15s;
+      flex-shrink: 0;
+    }
+
+    #start-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    #start-btn:active {
+      transform: scale(0.96);
+    }
+
+    #taskbar-apps {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      overflow-x: auto;
+      height: 100%;
+    }
+
+    #taskbar-apps::-webkit-scrollbar {
+      display: none;
+    }
+
+    .task-tab {
+      height: 32px;
+      max-width: 175px;
+      min-width: 110px;
+      padding: 0 10px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .task-tab:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .task-tab.active {
+      background: rgba(124, 58, 237, 0.38);
+      border-color: rgba(196, 181, 253, 0.55);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .task-tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      left: 14px;
+      right: 14px;
+      height: 3px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #60a5fa, #f87171);
+    }
+
+    .task-tab span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* System Tray */
+    #system-tray {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 8px;
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
+      flex-shrink: 0;
+    }
+
+    .tray-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: #cbd5e1;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 6px #22c55e;
+    }
+
+    #tray-clock {
+      text-align: right;
+      line-height: 1.15;
+      padding: 2px 6px;
+      border-radius: 6px;
+      cursor: default;
+    }
+
+    #tray-clock:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    #clock-time {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    #clock-date {
+      font-size: 0.68rem;
+      color: #cbd5e1;
+    }
+
+    /* Two-Column Windows Start Menu */
+    #start-menu {
+      position: fixed;
+      bottom: 52px;
+      left: 8px;
+      width: min(520px, calc(100vw - 16px));
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.75), 0 0 0 1px rgba(124, 58, 237, 0.4);
+      z-index: 9100;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      animation: startPop 0.16s ease-out;
+    }
+
+    #start-menu.open {
+      display: flex;
+    }
+
+    @keyframes startPop {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .start-header {
+      background: var(--luck-header-bg);
+      padding: 14px 16px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .start-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .start-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #1e3a8a;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #f87171;
+    }
+
+    .start-search-wrap {
+      padding: 10px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .start-search {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.85rem;
+      outline: none;
+      font-family: var(--font-sans);
+    }
+
+    .start-search:focus {
+      border-color: #6d28d9;
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
+    }
+
+    .start-columns {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      min-height: 290px;
+      max-height: 360px;
+    }
+
+    .start-left {
+      padding: 10px;
+      overflow-y: auto;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+    }
+
+    .start-right {
+      padding: 12px;
+      background: #eef2ff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .start-section-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      margin: 4px 6px 8px;
+    }
+
+    .start-app-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .start-app-item:hover {
+      background: #eef2ff;
+    }
+
+    .start-app-item-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .start-place-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid #c7d2fe;
+      color: #1e3a8a;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+
+    .start-place-btn:hover {
+      background: #1d4ed8;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+
+    .start-footer {
+      padding: 10px 14px;
+      background: #0f172a;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+    }
+
+    .power-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .power-btn {
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .power-btn.red {
+      background: #dc2626;
+      border-color: #ef4444;
+    }
+
+    .power-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    /* ==========================================================================
+       5. CONTEXT MENU & TOAST NOTIFICATIONS
+       ========================================================================== */
+    #context-menu {
+      position: fixed;
+      z-index: 9200;
+      min-width: 190px;
+      background: #ffffff;
+      border-radius: 9px;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.45), 0 0 0 1px #cbd5e1;
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+    }
+
+    .ctx-item {
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #1e293b;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ctx-item:hover {
+      background: #4f46e5;
+      color: #ffffff;
+    }
+
+    .ctx-sep {
+      height: 1px;
+      background: #e2e8f0;
+      margin: 4px 0;
+    }
+
+    #toast-container {
+      position: fixed;
+      bottom: 56px;
+      right: 12px;
+      z-index: 9400;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .os-toast {
+      pointer-events: auto;
+      width: 310px;
+      background: #0f172a;
+      color: #ffffff;
+      border-left: 4px solid #dc2626;
+      border-radius: 8px;
+      padding: 11px 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      font-size: 0.8rem;
+      animation: slideInRight 0.2s ease-out;
+    }
+
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ==========================================================================
+       6. APPLICATION SPECIFIC STYLES
+       ========================================================================== */
+    .app-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      background: #eef2ff;
+      border-bottom: 1px solid #cbd5e1;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .app-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.12s;
+    }
+
+    .app-btn:hover {
+      background: #e0e7ff;
+      border-color: #6366f1;
+    }
+
+    .app-btn.primary {
+      background: linear-gradient(135deg, #2563eb, #6d28d9);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .app-btn.danger {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #b91c1c;
+    }
+
+    /* File Explorer */
+    .explorer-layout {
+      display: grid;
+      grid-template-columns: 165px 1fr;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .explorer-sidebar {
+      background: #f1f5f9;
+      border-right: 1px solid #cbd5e1;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .explorer-nav-btn {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      text-align: left;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .explorer-nav-btn.active, .explorer-nav-btn:hover {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .explorer-grid {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 10px;
+      align-content: start;
+      overflow-y: auto;
+    }
+
+    .file-card {
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.12s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .file-card:hover {
+      border-color: #6d28d9;
+      background: #f5f3ff;
+      transform: translateY(-2px);
+    }
+
+    .file-card-name {
+      font-size: 0.75rem;
+      font-weight: 600;
+      word-break: break-word;
+      line-height: 1.2;
+    }
+
+    .file-card-meta {
+      font-size: 0.65rem;
+      color: #64748b;
+    }
+
+    /* Notepad */
+    .notepad-editor {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      line-height: 1.55;
+      resize: none;
+      background: #ffffff;
+      color: #0f172a;
+    }
+
+    .app-statusbar {
+      padding: 4px 12px;
+      background: #f1f5f9;
+      border-top: 1px solid #cbd5e1;
+      font-size: 0.72rem;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Calculator */
+    .calc-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px;
+      gap: 8px;
+    }
+
+    .calc-display {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: right;
+    }
+
+    .calc-expr {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      min-height: 18px;
+      font-family: var(--font-mono);
+    }
+
+    .calc-val {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      overflow-x: auto;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      flex: 1;
+    }
+
+    .calc-key {
+      border: none;
+      border-radius: 7px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .calc-key:hover { background: #334155; }
+    .calc-key.sci { background: #312e81; color: #c7d2fe; font-size: 0.78rem; }
+    .calc-key.op { background: #5b21b6; color: #ffffff; }
+    .calc-key.eq { background: linear-gradient(135deg, #2563eb, #dc2626); color: #ffffff; }
+    .calc-key.clr { background: #b91c1c; color: #ffffff; }
+
+    /* Photo Viewer */
+    .photo-stage {
+      flex: 1;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .photo-stage img {
+      max-width: 90%;
+      max-height: 90%;
+      transition: transform 0.2s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Media Player */
+    .media-stage {
+      flex: 1;
+      background: radial-gradient(circle at center, #1e1b4b, #090d16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    /* Luck Arcade & Offline Games */
+    .arcade-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      background: #1e1b4b;
+      border-bottom: 1px solid #312e81;
+      flex-wrap: wrap;
+    }
+
+    .arcade-tab {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .arcade-tab.active {
+      background: linear-gradient(135deg, #2563eb, #dc2626);
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+
+    .game-arena {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px;
+      overflow-y: auto;
+    }
+
+    /* Minesweeper Grid */
+    .ms-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 28px);
+      gap: 2px;
+      background: #334155;
+      padding: 4px;
+      border-radius: 6px;
+    }
+
+    .ms-cell {
+      width: 28px;
+      height: 28px;
+      background: #64748b;
+      border: 1px solid #94a3b8;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: #ffffff;
+    }
+
+    .ms-cell.revealed {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-color: #cbd5e1;
+      cursor: default;
+    }
+
+    .ms-cell.mine {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    /* 2048 Grid */
+    .g2048-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 62px);
+      gap: 8px;
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 10px;
+      border: 2px solid #4f46e5;
+    }
+
+    .g2048-tile {
+      width: 62px;
+      height: 62px;
+      border-radius: 8px;
+      background: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    /* Settings */
+    .settings-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .settings-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .settings-card h4 {
+      margin: 0 0 10px;
+      color: #1e3a8a;
+      font-size: 0.92rem;
+    }
+
+    .wallpaper-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+      gap: 8px;
+    }
+
+    .wp-swatch {
+      height: 54px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 2px solid #cbd5e1;
+      transition: transform 0.12s;
+    }
+
+    .wp-swatch:hover {
+      transform: scale(1.04);
+      border-color: #dc2626;
+    }
+
+    @media (max-width: 640px) {
+      .explorer-layout {
+        grid-template-columns: 1fr;
+      }
+      .explorer-sidebar {
+        flex-direction: row;
+        overflow-x: auto;
+        border-right: none;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .start-columns {
+        grid-template-columns: 1fr;
+      }
+      .start-right {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       1. ANIMATED STARTUP SCREEN
+       ======================================================================== -->
+  <div id="boot-screen">
+    <div class="boot-logo-wrap">
+      <div class="boot-glow"></div>
+      <!-- Custom SVG Geometric Four-Leaf Clover / Starburst LuckOS Logo -->
+      <svg width="92" height="92" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="cloverBlue" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#3b82f6" />
+            <stop offset="100%" stop-color="#1d4ed8" />
+          </linearGradient>
+          <linearGradient id="cloverPurple" x1="100" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#a855f7" />
+            <stop offset="100%" stop-color="#6d28d9" />
+          </linearGradient>
+          <linearGradient id="cloverRed" x1="0" y1="100" x2="100" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ef4444" />
+            <stop offset="100%" stop-color="#b91c1c" />
+          </linearGradient>
+        </defs>
+        <!-- Outer White Ring -->
+        <circle cx="50" cy="50" r="46" fill="#0f172a" stroke="#ffffff" stroke-width="3" />
+        <!-- Four Geometric Clover Leaves -->
+        <path d="M50 48 C34 48, 22 36, 34 22 C44 12, 50 28, 50 48 Z" fill="url(#cloverBlue)" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M50 48 C50 28, 56 12, 66 22 C78 36, 66 48, 50 48 Z" fill="url(#cloverPurple)" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M50 52 C66 52, 78 64, 66 78 C56 88, 50 72, 50 52 Z" fill="url(#cloverRed)" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M50 52 C50 72, 44 88, 34 78 C22 64, 34 52, 50 52 Z" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+        <!-- Center Starburst Core -->
+        <polygon points="50,39 53,47 61,50 53,53 50,61 47,53 39,50 47,47" fill="#ffffff" />
+      </svg>
+    </div>
+    <h1 class="boot-title">LuckOS</h1>
+    <div class="boot-subtitle">Education &amp; Productivity Web Environment</div>
+    <div class="boot-bar-container">
+      <div class="boot-bar-fill" id="boot-progress"></div>
+    </div>
+    <div class="boot-status" id="boot-status">Initializing Window Manager...</div>
+    <button class="boot-skip-btn" id="boot-skip-btn">Skip Startup &rarr;</button>
+  </div>
+
+  <!-- Drag & Drop File Overlay -->
+  <div id="drop-overlay">
+    <div class="drop-card">
+      <div style="font-size: 2.5rem; margin-bottom: 10px;">📂</div>
+      <h2 style="margin: 0 0 6px;">Drop Files to Open in LuckOS</h2>
+      <p style="margin: 0; color: #cbd5e1; font-size: 0.9rem;">Supports Text, Images, Audio, Video, and PDF files</p>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       2. DESKTOP WORKSPACE
+       ======================================================================== -->
+  <main id="desktop">
+    <div id="desktop-watermark">
+      <svg viewBox="0 0 100 100" fill="none">
+        <path d="M50 48 C34 48, 22 36, 34 22 C44 12, 50 28, 50 48 Z" fill="#ffffff"/>
+        <path d="M50 48 C50 28, 56 12, 66 22 C78 36, 66 48, 50 48 Z" fill="#ffffff"/>
+        <path d="M50 52 C66 52, 78 64, 66 78 C56 88, 50 72, 50 52 Z" fill="#ffffff"/>
+        <path d="M50 52 C50 72, 44 88, 34 78 C22 64, 34 52, 50 52 Z" fill="#ffffff"/>
+      </svg>
+      <span>LUCKOS</span>
+    </div>
+
+    <!-- Desktop Icons Container -->
+    <div id="desktop-icons"></div>
+
+    <!-- Active Windows Layer -->
+    <div id="window-layer"></div>
+  </main>
+
+  <!-- ========================================================================
+       3. TWO-COLUMN WINDOWS START MENU
+       ======================================================================== -->
+  <aside id="start-menu">
+    <div class="start-header">
+      <div class="start-user">
+        <div class="start-avatar">L</div>
+        <div>
+          <div style="font-weight: 700; font-size: 0.92rem;">Student Workstation</div>
+          <div style="font-size: 0.72rem; color: #e0e7ff;">LuckOS &bull; Build <span id="start-build-ver">2026-12-03.1</span></div>
+        </div>
+      </div>
+      <span style="font-size: 0.72rem; background: rgba(255,255,255,0.18); padding: 3px 8px; border-radius: 99px; font-weight: 600;">Chromebook Ready</span>
+    </div>
+
+    <div class="start-search-wrap">
+      <input type="text" id="start-search" class="start-search" placeholder="Search apps, tools, or games..." />
+    </div>
+
+    <div class="start-columns">
+      <div class="start-left">
+        <div class="start-section-title">All Applications</div>
+        <div id="start-app-list"></div>
+      </div>
+      <div class="start-right">
+        <div class="start-section-title">Quick Places &amp; Tools</div>
+        <button class="start-place-btn" onclick="LuckOS.openApp('explorer'); LuckOS.toggleStartMenu(false);">📁 My Documents</button>
+        <button class="start-place-btn" onclick="LuckOS.triggerLocalPicker(); LuckOS.toggleStartMenu(false);">💻 Open Local Files...</button>
+        <button class="start-place-btn" onclick="LuckOS.openApp('arcade'); LuckOS.toggleStartMenu(false);">🕹️ Play Offline Games</button>
+        <button class="start-place-btn" onclick="LuckOS.openApp('notepad'); LuckOS.toggleStartMenu(false);">📝 New Text Document</button>
+        <button class="start-place-btn" onclick="LuckOS.openApp('settings'); LuckOS.toggleStartMenu(false);">🎨 Customize Theme</button>
+      </div>
+    </div>
+
+    <div class="start-footer">
+      <span>Auto-Update Monitor: Active</span>
+      <div class="power-actions">
+        <button class="power-btn" onclick="LuckOS.lockScreen()">🔒 Lock</button>
+        <button class="power-btn red" onclick="LuckOS.restartOS()">↻ Restart</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       4. WINDOWS-STYLE TASKBAR
+       ======================================================================== -->
+  <footer id="taskbar">
+    <button id="start-btn" title="Open Start Menu">
+      <svg width="18" height="18" viewBox="0 0 100 100" fill="none">
+        <path d="M50 48 C34 48, 22 36, 34 22 C44 12, 50 28, 50 48 Z" fill="#93c5fd"/>
+        <path d="M50 48 C50 28, 56 12, 66 22 C78 36, 66 48, 50 48 Z" fill="#ddd6fe"/>
+        <path d="M50 52 C66 52, 78 64, 66 78 C56 88, 50 72, 50 52 Z" fill="#fca5a5"/>
+        <path d="M50 52 C50 72, 44 88, 34 78 C22 64, 34 52, 50 52 Z" fill="#ffffff"/>
+      </svg>
+      <span>Start</span>
+    </button>
+
+    <div id="taskbar-apps"></div>
+
+    <div id="system-tray">
+      <div class="tray-pill" title="Static GitHub Pages Host Mode">
+        <span class="status-dot"></span>
+        <span>v2026-12-03.1</span>
+      </div>
+      <div id="tray-clock">
+        <div id="clock-time">12:00 PM</div>
+        <div id="clock-date">12/3/2026</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Right-Click Desktop Context Menu -->
+  <div id="context-menu">
+    <div class="ctx-item" onclick="LuckOS.openApp('explorer')"><span>📁 Open File Explorer</span></div>
+    <div class="ctx-item" onclick="LuckOS.openApp('notepad')"><span>📝 New Text File</span></div>
+    <div class="ctx-item" onclick="LuckOS.triggerLocalPicker()"><span>📥 Import Local File...</span></div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-item" onclick="LuckOS.cycleWallpaper()"><span>🖼️ Next Wallpaper</span></div>
+    <div class="ctx-item" onclick="LuckOS.openApp('settings')"><span>⚙️ Personalize LuckOS</span></div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container"></div>
+
+  <!-- Hidden Universal File Inputs for Chromebook Compatibility -->
+  <input type="file" id="universal-file-input" multiple style="display:none" />
+  <input type="file" id="universal-folder-input" webkitdirectory directory multiple style="display:none" />
+
+  <!-- ========================================================================
+       JAVASCRIPT: LUCKOS KERNEL, WINDOW MANAGER, VFS & 8 APPLICATIONS
+       ======================================================================== -->
+  <script>
+    const LuckOS = (() => {
+      const BUILD_VERSION = '2026-12-03.1';
+
+      // Wallpaper Presets (Blue, White, Red, Purple palette)
+      const WALLPAPERS = [
+        {
+          name: 'Royal Clover Nebula',
+          css: 'radial-gradient(circle at 20% 25%, #2563eb 0%, #4c1d95 48%, #0f172a 90%)'
+        },
+        {
+          name: 'Crimson & Indigo Horizon',
+          css: 'linear-gradient(135deg, #1e3a8a 0%, #6d28d9 52%, #dc2626 100%)'
+        },
+        {
+          name: 'Violet Frost Prism',
+          css: 'linear-gradient(120deg, #eff6ff 0%, #c4b5fd 45%, #3b82f6 80%, #991b1b 100%)'
+        },
+        {
+          name: 'Midnight Cyber Grid',
+          css: 'radial-gradient(circle at 80% 20%, #991b1b 0%, #3b0764 45%, #090d16 92%)'
+        },
+        {
+          name: 'Patriot Royal Wave',
+          css: 'linear-gradient(160deg, #1d4ed8 0%, #ffffff 35%, #7c3aed 68%, #b91c1c 100%)'
+        }
+      ];
+
+      // 8 Core Applications Registry
+      const APPS = {
+        explorer: {
+          id: 'explorer',
+          name: 'File Explorer',
+          icon: '📁',
+          color: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+          width: 680,
+          height: 440
+        },
+        notepad: {
+          id: 'notepad',
+          name: 'Notepad',
+          icon: '📝',
+          color: 'linear-gradient(135deg, #6d28d9, #4c1d95)',
+          width: 580,
+          height: 420
+        },
+        calculator: {
+          id: 'calculator',
+          name: 'Calculator',
+          icon: '🧮',
+          color: 'linear-gradient(135deg, #1e3a8a, #dc2626)',
+          width: 340,
+          height: 450
+        },
+        photos: {
+          id: 'photos',
+          name: 'Photo Viewer',
+          icon: '🖼️',
+          color: 'linear-gradient(135deg, #7c3aed, #2563eb)',
+          width: 600,
+          height: 440
+        },
+        media: {
+          id: 'media',
+          name: 'Media Player',
+          icon: '🎬',
+          color: 'linear-gradient(135deg, #dc2626, #6d28d9)',
+          width: 580,
+          height: 430
+        },
+        pdf: {
+          id: 'pdf',
+          name: 'PDF Reader',
+          icon: '📕',
+          color: 'linear-gradient(135deg, #b91c1c, #1e3a8a)',
+          width: 640,
+          height: 480
+        },
+        arcade: {
+          id: 'arcade',
+          name: 'Luck Arcade',
+          icon: '🕹️',
+          color: 'linear-gradient(135deg, #2563eb, #7c3aed, #dc2626)',
+          width: 640,
+          height: 500
+        },
+        settings: {
+          id: 'settings',
+          name: 'Settings',
+          icon: '⚙️',
+          color: 'linear-gradient(135deg, #334155, #4f46e5)',
+          width: 560,
+          height: 450
+        }
+      };
+
+      // State
+      let windows = [];
+      let zCounter = 20;
+      let winSeq = 0;
+      let settings = {
+        wallpaperIndex: 0,
+        customWallpaper: null,
+        theme: 'default',
+        skipBoot: false
+      };
+
+      // Virtual File System (Persisted in localStorage)
+      let vfs = [
+        {
+          id: 'welcome-txt',
+          name: 'Welcome_to_LuckOS.txt',
+          type: 'text',
+          folder: 'Documents',
+          content: 'Welcome to LuckOS (Build ' + BUILD_VERSION + ')!\n\nKey Features:\n- Drag and drop real files from your Chromebook or PC right onto the desktop.\n- Create, edit, and save text documents in Notepad.\n- Play built-in offline games (Snake, Minesweeper, 2048) or add GitHub Pages links in Luck Arcade.\n- Customize your Blue, White, Red, and Purple theme in Settings.'
+        },
+        {
+          id: 'notes-md',
+          name: 'Project_Checklist.md',
+          type: 'text',
+          folder: 'Documents',
+          content: '# LuckOS School Project Checklist\n[x] Custom SVG four-leaf clover logo & animated startup\n[x] Windows-style desktop, Start menu, taskbar & clock\n[x] Multi-window dragging, resizing, minimize & maximize\n[x] 8 built-in applications + offline games'
+        },
+        {
+          id: 'sample-svg',
+          name: 'LuckOS_Emblem.png',
+          type: 'image',
+          folder: 'Pictures',
+          src: 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" width="500" height="360" viewBox="0 0 500 360">
+              <defs>
+                <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1e3a8a"/>
+                  <stop offset="50%" stop-color="#6d28d9"/>
+                  <stop offset="100%" stop-color="#dc2626"/>
+                </linearGradient>
+              </defs>
+              <rect width="500" height="360" fill="url(#bg)"/>
+              <circle cx="250" cy="160" r="85" fill="#0f172a" stroke="#ffffff" stroke-width="5"/>
+              <path d="M250 156 C220 156, 198 134, 220 108 C238 90, 250 120, 250 156 Z" fill="#3b82f6"/>
+              <path d="M250 156 C250 120, 262 90, 280 108 C302 134, 280 156, 250 156 Z" fill="#a855f7"/>
+              <path d="M250 164 C280 164, 302 186, 280 212 C262 230, 250 200, 250 164 Z" fill="#ef4444"/>
+              <path d="M250 164 C250 200, 238 230, 220 212 C198 186, 220 164, 250 164 Z" fill="#ffffff"/>
+              <text x="250" y="295" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="bold" font-size="28">LUCKOS GRAPHICS DEMO</text>
+            </svg>
+          `)
+        }
+      ];
+
+      // Session-only imported local files (Blob URLs)
+      let localSessionFiles = [];
+
+      // Saved GitHub Pages Games
+      let savedGames = [
+        { title: '2048 Classic (GitHub Pages)', url: 'https://play2048.co/' },
+        { title: 'Hextris Puzzle', url: 'https://hextris.io/' }
+      ];
+
+      // ======================================================================
+      // INITIALIZATION & PERSISTENCE
+      // ======================================================================
+      function init() {
+        loadState();
+        applyVisualPreferences();
+        renderDesktopIcons();
+        renderStartMenu();
+        startClock();
+        setupGlobalEvents();
+        runBootSequence();
+        startAutoUpdateMonitor();
+      }
+
+      function loadState() {
+        try {
+          const savedSettings = localStorage.getItem('luckos_settings');
+          if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
+
+          const savedVfs = localStorage.getItem('luckos_vfs');
+          if (savedVfs) vfs = JSON.parse(savedVfs);
+
+          const savedArcade = localStorage.getItem('luckos_games');
+          if (savedArcade) savedGames = JSON.parse(savedArcade);
+        } catch (e) {
+          console.warn('Storage load skipped:', e);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem('luckos_settings', JSON.stringify(settings));
+          localStorage.setItem('luckos_vfs', JSON.stringify(vfs));
+          localStorage.setItem('luckos_games', JSON.stringify(savedGames));
+        } catch (e) {
+          notify('Storage Warning', 'Browser storage quota reached; changes kept in memory.');
+        }
+      }
+
+      function applyVisualPreferences() {
+        const desktop = document.getElementById('desktop');
+        if (settings.customWallpaper) {
+          desktop.style.background = `url("${settings.customWallpaper}") center/cover no-repeat`;
+        } else {
+          const wp = WALLPAPERS[settings.wallpaperIndex] || WALLPAPERS[0];
+          desktop.style.background = wp.css;
+        }
+
+        document.body.classList.remove('theme-frost', 'theme-crimson');
+        if (settings.theme === 'frost') document.body.classList.add('theme-frost');
+        if (settings.theme === 'crimson') document.body.classList.add('theme-crimson');
+      }
+
+      // ======================================================================
+      // BOOT SCREEN SEQUENCE
+      // ======================================================================
+      function runBootSequence() {
+        const bootEl = document.getElementById('boot-screen');
+        const barEl = document.getElementById('boot-progress');
+        const statusEl = document.getElementById('boot-status');
+        const skipBtn = document.getElementById('boot-skip-btn');
+
+        const finishBoot = () => {
+          bootEl.classList.add('hidden');
+        };
+
+        skipBtn.onclick = finishBoot;
+
+        if (settings.skipBoot) {
+          finishBoot();
+          return;
+        }
+
+        const steps = [
+          { pct: 25, text: 'Loading LuckOS Kernel & Clover UI...' },
+          { pct: 55, text: 'Mounting Virtual File System...' },
+          { pct: 85, text: 'Starting Window Manager & Offline Arcade...' },
+          { pct: 100, text: 'Ready!' }
+        ];
+
+        let idx = 0;
+        const timer = setInterval(() => {
+          if (idx >= steps.length) {
+            clearInterval(timer);
+            setTimeout(finishBoot, 220);
+            return;
+          }
+          barEl.style.width = steps[idx].pct + '%';
+          statusEl.textContent = steps[idx].text;
+          idx++;
+        }, 420);
+      }
+
+      // ======================================================================
+      // CLOCK & NOTIFICATIONS
+      // ======================================================================
+      function startClock() {
+        const update = () => {
+          const now = new Date();
+          document.getElementById('clock-time').textContent = now.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          document.getElementById('clock-date').textContent = now.toLocaleDateString();
+        };
+        update();
+        setInterval(update, 1000);
+      }
+
+      function notify(title, message) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'os-toast';
+        toast.innerHTML = `
+          <div style="font-weight:700; margin-bottom:3px; color:#93c5fd;">${escapeHtml(title)}</div>
+          <div style="color:#e2e8f0; line-height:1.35;">${escapeHtml(message)}</div>
+        `;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s';
+          setTimeout(() => toast.remove(), 260);
+        }, 4000);
+      }
+
+      // ======================================================================
+      // DESKTOP ICONS, START MENU & CONTEXT MENU
+      // ======================================================================
+      function renderDesktopIcons() {
+        const container = document.getElementById('desktop-icons');
+        container.innerHTML = '';
+        Object.values(APPS).forEach(app => {
+          const el = document.createElement('div');
+          el.className = 'desktop-icon';
+          el.innerHTML = `
+            <div class="desktop-icon-badge" style="background:${app.color}; font-size:1.45rem;">${app.icon}</div>
+            <div class="desktop-icon-label">${app.name}</div>
+          `;
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+            el.classList.add('selected');
+          });
+          el.addEventListener('dblclick', () => openApp(app.id));
+          // Single tap on touch devices opens directly
+          el.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            openApp(app.id);
+          });
+          container.appendChild(el);
+        });
+      }
+
+      function renderStartMenu(filter = '') {
+        const list = document.getElementById('start-app-list');
+        list.innerHTML = '';
+        const q = filter.trim().toLowerCase();
+        Object.values(APPS)
+          .filter(a => a.name.toLowerCase().includes(q))
+          .forEach(app => {
+            const item = document.createElement('div');
+            item.className = 'start-app-item';
+            item.innerHTML = `
+              <div class="start-app-item-icon" style="background:${app.color}; color:#fff;">${app.icon}</div>
+              <div>
+                <div style="font-size:0.83rem; font-weight:600; color:#0f172a;">${app.name}</div>
+                <div style="font-size:0.68rem; color:#64748b;">LuckOS Application</div>
+              </div>
+            `;
+            item.onclick = () => {
+              openApp(app.id);
+              toggleStartMenu(false);
+            };
+            list.appendChild(item);
+          });
+      }
+
+      function toggleStartMenu(forceState) {
+        const menu = document.getElementById('start-menu');
+        const next = typeof forceState === 'boolean' ? forceState : !menu.classList.contains('open');
+        menu.classList.toggle('open', next);
+        if (next) {
+          const search = document.getElementById('start-search');
+          search.value = '';
+          renderStartMenu('');
+          setTimeout(() => search.focus(), 50);
+        }
+      }
+
+      function setupGlobalEvents() {
+        document.getElementById('start-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleStartMenu();
+        });
+
+        document.getElementById('start-search').addEventListener('input', (e) => {
+          renderStartMenu(e.target.value);
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#start-menu') && !e.target.closest('#start-btn')) {
+            toggleStartMenu(false);
+          }
+          if (!e.target.closest('#context-menu')) {
+            document.getElementById('context-menu').style.display = 'none';
+          }
+          if (!e.target.closest('.desktop-icon')) {
+            document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+          }
+        });
+
+        // Desktop Right-Click Context Menu
+        document.getElementById('desktop').addEventListener('contextmenu', (e) => {
+          if (e.target.closest('.os-window')) return;
+          e.preventDefault();
+          const ctx = document.getElementById('context-menu');
+          ctx.style.display = 'flex';
+          ctx.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
+          ctx.style.top = Math.min(e.clientY, window.innerHeight - 210) + 'px';
+        });
+
+        // Universal File & Folder Inputs
+        document.getElementById('universal-file-input').addEventListener('change', (e) => {
+          handleImportedFiles(e.target.files);
+          e.target.value = '';
+        });
+
+        document.getElementById('universal-folder-input').addEventListener('change', (e) => {
+          handleImportedFiles(e.target.files);
+          e.target.value = '';
+        });
+
+        // Drag-and-Drop anywhere onto Desktop
+        const dropOverlay = document.getElementById('drop-overlay');
+        window.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (e.dataTransfer && e.dataTransfer.types.includes('Files')) {
+            dropOverlay.classList.add('active');
+          }
+        });
+
+        dropOverlay.addEventListener('dragleave', (e) => {
+          if (e.target === dropOverlay) dropOverlay.classList.remove('active');
+        });
+
+        window.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropOverlay.classList.remove('active');
+          if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+            handleImportedFiles(e.dataTransfer.files);
+          }
+        });
+      }
+
+      // ======================================================================
+      // LOCAL FILE IMPORT & ROUTING TO APPS
+      // ======================================================================
+      function triggerLocalPicker(folderMode = false) {
+        if (folderMode) {
+          document.getElementById('universal-folder-input').click();
+        } else {
+          document.getElementById('universal-file-input').click();
+        }
+      }
+
+      function handleImportedFiles(fileList) {
+        const files = Array.from(fileList);
+        if (!files.length) return;
+
+        files.forEach((file, idx) => {
+          const ext = file.name.split('.').pop().toLowerCase();
+          const blobUrl = URL.createObjectURL(file);
+          let category = 'other';
+
+          if (file.type.startsWith('text/') || ['txt', 'md', 'json', 'js', 'html', 'css', 'csv'].includes(ext)) {
+            category = 'text';
+          } else if (file.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+            category = 'image';
+          } else if (file.type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) {
+            category = 'audio';
+          } else if (file.type.startsWith('video/') || ['mp4', 'webm', 'ogv'].includes(ext)) {
+            category = 'video';
+          } else if (file.type === 'application/pdf' || ext === 'pdf') {
+            category = 'pdf';
+          }
+
+          const record = {
+            id: 'local-' + Date.now() + '-' + idx,
+            name: file.name,
+            path: file.webkitRelativePath || file.name,
+            size: formatBytes(file.size),
+            type: category,
+            blobUrl,
+            fileObj: file
+          };
+
+          localSessionFiles.unshift(record);
+
+          // Automatically open the first dropped/selected file in its matching app
+          if (idx === 0 && files.length === 1) {
+            openFileRecord(record);
+          }
+        });
+
+        notify('Files Imported', `${files.length} local file(s) added to File Explorer.`);
+        refreshExplorers();
+      }
+
+      function openFileRecord(item) {
+        if (item.type === 'text') {
+          if (item.content !== undefined) {
+            openApp('notepad', { file: item });
+          } else if (item.fileObj) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              openApp('notepad', {
+                file: { id: item.id, name: item.name, content: reader.result, isLocal: true }
+              });
+            };
+            reader.readAsText(item.fileObj);
+          }
+        } else if (item.type === 'image') {
+          openApp('photos', { src: item.src || item.blobUrl, name: item.name });
+        } else if (item.type === 'audio' || item.type === 'video') {
+          openApp('media', { src: item.blobUrl, name: item.name, mediaType: item.type });
+        } else if (item.type === 'pdf') {
+          openApp('pdf', { src: item.blobUrl, name: item.name });
+        } else {
+          notify('Unsupported Preview', `Cannot preview "${item.name}" directly, saved in Explorer.`);
+        }
+      }
+
+      // ======================================================================
+      // WINDOW MANAGER (DRAG, 8-WAY RESIZE, MINIMIZE, MAXIMIZE, Z-INDEX)
+      // ======================================================================
+      function openApp(appId, launchData = {}) {
+        const app = APPS[appId];
+        if (!app) return;
+
+        winSeq++;
+        const winId = 'win-' + winSeq;
+        const desktop = document.getElementById('desktop');
+        const maxW = desktop.clientWidth;
+        const maxH = desktop.clientHeight;
+
+        const w = Math.min(app.width, maxW - 16);
+        const h = Math.min(app.height, maxH - 16);
+        const offset = ((winSeq - 1) % 6) * 24;
+        const left = Math.max(8, Math.min((maxW - w) / 2 + offset - 40, maxW - w - 8));
+        const top = Math.max(8, Math.min((maxH - h) / 2 + offset - 30, maxH - h - 8));
+
+        const winObj = {
+          id: winId,
+          appId,
+          title: launchData.name ? `${app.name} — ${launchData.name}` : app.name,
+          minimized: false,
+          maximized: false,
+          hasUnsavedWork: false
+        };
+
+        const el = document.createElement('div');
+        el.className = 'os-window focused';
+        el.id = winId;
+        el.style.width = w + 'px';
+        el.style.height = h + 'px';
+        el.style.left = left + 'px';
+        el.style.top = top + 'px';
+        el.style.zIndex = ++zCounter;
+
+        el.innerHTML = `
+          <div class="win-titlebar">
+            <div class="win-title-left">
+              <span>${app.icon}</span>
+              <span class="win-title-text" id="${winId}-title">${escapeHtml(winObj.title)}</span>
+            </div>
+            <div class="win-controls">
+              <button class="win-btn min" title="Minimize">_</button>
+              <button class="win-btn max" title="Maximize">□</button>
+              <button class="win-btn close" title="Close">✕</button>
+            </div>
+          </div>
+          <div class="win-body" id="${winId}-body"></div>
+          <div class="resize-handle resize-n" data-dir="n"></div>
+          <div class="resize-handle resize-s" data-dir="s"></div>
+          <div class="resize-handle resize-e" data-dir="e"></div>
+          <div class="resize-handle resize-w" data-dir="w"></div>
+          <div class="resize-handle resize-nw" data-dir="nw"></div>
+          <div class="resize-handle resize-ne" data-dir="ne"></div>
+          <div class="resize-handle resize-sw" data-dir="sw"></div>
+          <div class="resize-handle resize-se" data-dir="se"></div>
+        `;
+
+        document.getElementById('window-layer').appendChild(el);
+        winObj.el = el;
+        windows.push(winObj);
+
+        // Window Controls
+        el.addEventListener('mousedown', () => focusWindow(winId));
+        el.addEventListener('touchstart', () => focusWindow(winId), { passive: true });
+
+        el.querySelector('.win-btn.min').onclick = (e) => {
+          e.stopPropagation();
+          minimizeWindow(winId);
+        };
+        el.querySelector('.win-btn.max').onclick = (e) => {
+          e.stopPropagation();
+          toggleMaximizeWindow(winId);
+        };
+        el.querySelector('.win-btn.close').onclick = (e) => {
+          e.stopPropagation();
+          closeWindow(winId);
+        };
+        el.querySelector('.win-titlebar').addEventListener('dblclick', () => {
+          toggleMaximizeWindow(winId);
+        });
+
+        enableWindowDrag(winObj);
+        enableWindowResize(winObj);
+        focusWindow(winId);
+
+        // Mount Application Content
+        const bodyEl = document.getElementById(`${winId}-body`);
+        mountAppContent(winObj, bodyEl, launchData);
+        renderTaskbar();
+      }
+
+      function focusWindow(winId) {
+        windows.forEach(w => {
+          if (w.id === winId) {
+            w.minimized = false;
+            w.el.classList.remove('minimized');
+            w.el.classList.add('focused');
+            w.el.style.zIndex = ++zCounter;
+          } else {
+            w.el.classList.remove('focused');
+          }
+        });
+        renderTaskbar();
+      }
+
+      function minimizeWindow(winId) {
+        const w = windows.find(x => x.id === winId);
+        if (!w) return;
+        w.minimized = true;
+        w.el.classList.add('minimized');
+        w.el.classList.remove('focused');
+        renderTaskbar();
+      }
+
+      function toggleMaximizeWindow(winId) {
+        const w = windows.find(x => x.id === winId);
+        if (!w) return;
+        w.maximized = !w.maximized;
+        w.el.classList.toggle('maximized', w.maximized);
+        focusWindow(winId);
+      }
+
+      function closeWindow(winId) {
+        const idx = windows.findIndex(x => x.id === winId);
+        if (idx === -1) return;
+        windows[idx].el.remove();
+        windows.splice(idx, 1);
+        renderTaskbar();
+      }
+
+      function renderTaskbar() {
+        const bar = document.getElementById('taskbar-apps');
+        bar.innerHTML = '';
+        windows.forEach(w => {
+          const app = APPS[w.appId];
+          const tab = document.createElement('button');
+          tab.className = 'task-tab' + (!w.minimized && w.el.classList.contains('focused') ? ' active' : '');
+          tab.innerHTML = `<span>${app.icon}</span><span>${escapeHtml(w.title)}</span>`;
+          tab.onclick = () => {
+            if (w.minimized) {
+              focusWindow(w.id);
+            } else if (w.el.classList.contains('focused')) {
+              minimizeWindow(w.id);
+            } else {
+              focusWindow(w.id);
+            }
+          };
+          bar.appendChild(tab);
+        });
+      }
+
+      function enableWindowDrag(winObj) {
+        const titlebar = winObj.el.querySelector('.win-titlebar');
+        let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+        const onStart = (clientX, clientY) => {
+          if (winObj.maximized) return;
+          dragging = true;
+          startX = clientX;
+          startY = clientY;
+          origLeft = winObj.el.offsetLeft;
+          origTop = winObj.el.offsetTop;
+        };
+
+        const onMove = (clientX, clientY) => {
+          if (!dragging) return;
+          const desktop = document.getElementById('desktop');
+          const nextLeft = Math.max(-winObj.el.offsetWidth + 80, Math.min(origLeft + (clientX - startX), desktop.clientWidth - 80));
+          const nextTop = Math.max(0, Math.min(origTop + (clientY - startY), desktop.clientHeight - 36));
+          winObj.el.style.left = nextLeft + 'px';
+          winObj.el.style.top = nextTop + 'px';
+        };
+
+        const onEnd = () => { dragging = false; };
+
+        titlebar.addEventListener('mousedown', (e) => {
+          if (e.target.closest('.win-controls')) return;
+          onStart(e.clientX, e.clientY);
+        });
+        window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', onEnd);
+
+        titlebar.addEventListener('touchstart', (e) => {
+          if (e.target.closest('.win-controls')) return;
+          const t = e.touches[0];
+          onStart(t.clientX, t.clientY);
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+          if (!dragging) return;
+          const t = e.touches[0];
+          onMove(t.clientX, t.clientY);
+        }, { passive: true });
+        window.addEventListener('touchend', onEnd);
+      }
+
+      function enableWindowResize(winObj) {
+        const handles = winObj.el.querySelectorAll('.resize-handle');
+        handles.forEach(handle => {
+          let resizing = false, dir = handle.dataset.dir;
+          let startX = 0, startY = 0, startW = 0, startH = 0, startL = 0, startT = 0;
+
+          handle.addEventListener('mousedown', (e) => {
+            if (winObj.maximized) return;
+            e.stopPropagation();
+            resizing = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startW = winObj.el.offsetWidth;
+            startH = winObj.el.offsetHeight;
+            startL = winObj.el.offsetLeft;
+            startT = winObj.el.offsetTop;
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!resizing) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+
+            if (dir.includes('e')) winObj.el.style.width = Math.max(290, startW + dx) + 'px';
+            if (dir.includes('s')) winObj.el.style.height = Math.max(210, startH + dy) + 'px';
+            if (dir.includes('w')) {
+              const newW = Math.max(290, startW - dx);
+              if (newW > 290) {
+                winObj.el.style.width = newW + 'px';
+                winObj.el.style.left = (startL + dx) + 'px';
+              }
+            }
+            if (dir.includes('n')) {
+              const newH = Math.max(210, startH - dy);
+              if (newH > 210) {
+                winObj.el.style.height = newH + 'px';
+                winObj.el.style.top = Math.max(0, startT + dy) + 'px';
+              }
+            }
+          });
+
+          window.addEventListener('mouseup', () => { resizing = false; });
+        });
+      }
+
+      // ======================================================================
+      // APPLICATION MOUNTING ROUTER
+      // ======================================================================
+      function mountAppContent(winObj, bodyEl, launchData) {
+        switch (winObj.appId) {
+          case 'explorer': mountExplorer(winObj, bodyEl); break;
+          case 'notepad': mountNotepad(winObj, bodyEl, launchData); break;
+          case 'calculator': mountCalculator(winObj, bodyEl); break;
+          case 'photos': mountPhotoViewer(winObj, bodyEl, launchData); break;
+          case 'media': mountMediaPlayer(winObj, bodyEl, launchData); break;
+          case 'pdf': mountPdfReader(winObj, bodyEl, launchData); break;
+          case 'arcade': mountArcade(winObj, bodyEl); break;
+          case 'settings': mountSettings(winObj, bodyEl); break;
+        }
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 1: FILE EXPLORER
+      // ----------------------------------------------------------------------
+      function mountExplorer(winObj, bodyEl) {
+        let currentTab = 'all';
+
+        const render = () => {
+          let items = [];
+          if (currentTab === 'all' || currentTab === 'virtual') {
+            items = items.concat(vfs.map(f => ({ ...f, source: 'LuckOS Storage' })));
+          }
+          if (currentTab === 'all' || currentTab === 'local') {
+            items = items.concat(localSessionFiles.map(f => ({ ...f, source: 'Local Device' })));
+          }
+
+          bodyEl.innerHTML = `
+            <div class="app-toolbar">
+              <button class="app-btn primary" id="${winObj.id}-open-files">📄 Open Local Files</button>
+              <button class="app-btn" id="${winObj.id}-open-folder">📂 Open Local Folder</button>
+              <button class="app-btn" id="${winObj.id}-new-txt">➕ New Text File</button>
+            </div>
+            <div class="explorer-layout">
+              <div class="explorer-sidebar">
+                <button class="explorer-nav-btn ${currentTab === 'all' ? 'active' : ''}" data-tab="all">🏠 All Files (${vfs.length + localSessionFiles.length})</button>
+                <button class="explorer-nav-btn ${currentTab === 'virtual' ? 'active' : ''}" data-tab="virtual">💾 Saved in LuckOS (${vfs.length})</button>
+                <button class="explorer-nav-btn ${currentTab === 'local' ? 'active' : ''}" data-tab="local">💻 Local Imports (${localSessionFiles.length})</button>
+              </div>
+              <div class="explorer-grid" id="${winObj.id}-grid">
+                ${items.length === 0 ? `<div style="grid-column:1/-1; text-align:center; padding:32px; color:#64748b;">No files in this view. Drag and drop files here or click "Open Local Files".</div>` : ''}
+              </div>
+            </div>
+            <div class="app-statusbar">
+              <span>Tip: Double-click or tap any file to open it in its LuckOS app</span>
+              <span>${items.length} item(s)</span>
+            </div>
+          `;
+
+          bodyEl.querySelector(`#${winObj.id}-open-files`).onclick = () => triggerLocalPicker(false);
+          bodyEl.querySelector(`#${winObj.id}-open-folder`).onclick = () => triggerLocalPicker(true);
+          bodyEl.querySelector(`#${winObj.id}-new-txt`).onclick = () => openApp('notepad');
+
+          bodyEl.querySelectorAll('.explorer-nav-btn').forEach(btn => {
+            btn.onclick = () => {
+              currentTab = btn.dataset.tab;
+              render();
+            };
+          });
+
+          const grid = bodyEl.querySelector(`#${winObj.id}-grid`);
+          items.forEach(item => {
+            const iconMap = { text: '📝', image: '🖼️', audio: '🎵', video: '🎬', pdf: '📕', other: '📄' };
+            const card = document.createElement('div');
+            card.className = 'file-card';
+            card.innerHTML = `
+              <div style="font-size:2rem;">${iconMap[item.type] || '📄'}</div>
+              <div class="file-card-name">${escapeHtml(item.name)}</div>
+              <div class="file-card-meta">${escapeHtml(item.source)}</div>
+            `;
+            card.onclick = () => openFileRecord(item);
+            grid.appendChild(card);
+          });
+        };
+
+        winObj.refreshExplorer = render;
+        render();
+      }
+
+      function refreshExplorers() {
+        windows.forEach(w => {
+          if (w.appId === 'explorer' && typeof w.refreshExplorer === 'function') {
+            w.refreshExplorer();
+          }
+        });
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 2: NOTEPAD (TEXT EDITOR)
+      // ----------------------------------------------------------------------
+      function mountNotepad(winObj, bodyEl, launchData) {
+        let currentFile = launchData.file || {
+          id: null,
+          name: 'Untitled.txt',
+          content: ''
+        };
+
+        bodyEl.innerHTML = `
+          <div class="app-toolbar">
+            <button class="app-btn" id="${winObj.id}-new">📄 New</button>
+            <button class="app-btn" id="${winObj.id}-open">📂 Open Local</button>
+            <button class="app-btn primary" id="${winObj.id}-save-os">💾 Save to LuckOS</button>
+            <button class="app-btn" id="${winObj.id}-download">⬇️ Download .txt</button>
+            <input type="text" id="${winObj.id}-filename" value="${escapeHtml(currentFile.name)}"
+              style="margin-left:auto; padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.78rem; width:155px;" />
+          </div>
+          <textarea class="notepad-editor" id="${winObj.id}-area" placeholder="Start typing your document here...">${escapeHtml(currentFile.content || '')}</textarea>
+          <div class="app-statusbar">
+            <span id="${winObj.id}-status">Ready</span>
+            <span id="${winObj.id}-counts">0 chars | 1 line</span>
+          </div>
+        `;
+
+        const area = bodyEl.querySelector(`#${winObj.id}-area`);
+        const nameInput = bodyEl.querySelector(`#${winObj.id}-filename`);
+        const statusEl = bodyEl.querySelector(`#${winObj.id}-status`);
+        const countsEl = bodyEl.querySelector(`#${winObj.id}-counts`);
+
+        const updateCounts = () => {
+          const text = area.value;
+          const lines = text.split('\n').length;
+          countsEl.textContent = `${text.length} chars | ${lines} line(s)`;
+        };
+        updateCounts();
+
+        area.addEventListener('input', () => {
+          winObj.hasUnsavedWork = true;
+          statusEl.textContent = 'Unsaved changes*';
+          updateCounts();
+        });
+
+        bodyEl.querySelector(`#${winObj.id}-new`).onclick = () => {
+          currentFile = { id: null, name: 'Untitled.txt', content: '' };
+          nameInput.value = 'Untitled.txt';
+          area.value = '';
+          winObj.hasUnsavedWork = false;
+          statusEl.textContent = 'New document created';
+          updateCounts();
+        };
+
+        bodyEl.querySelector(`#${winObj.id}-open`).onclick = () => triggerLocalPicker(false);
+
+        bodyEl.querySelector(`#${winObj.id}-save-os`).onclick = () => {
+          const fname = (nameInput.value.trim() || 'Untitled.txt');
+          if (currentFile.id && !currentFile.isLocal) {
+            const existing = vfs.find(f => f.id === currentFile.id);
+            if (existing) {
+              existing.name = fname;
+              existing.content = area.value;
+            }
+          } else {
+            const newId = 'doc-' + Date.now();
+            currentFile = { id: newId, name: fname, content: area.value };
+            vfs.unshift({
+              id: newId,
+              name: fname,
+              type: 'text',
+              folder: 'Documents',
+              content: area.value
+            });
+          }
+          saveState();
+          refreshExplorers();
+          winObj.hasUnsavedWork = false;
+          statusEl.textContent = 'Saved to LuckOS Storage';
+          notify('Document Saved', `"${fname}" saved inside LuckOS File Explorer.`);
+        };
+
+        bodyEl.querySelector(`#${winObj.id}-download`).onclick = () => {
+          const fname = (nameInput.value.trim() || 'Untitled.txt');
+          const blob = new Blob([area.value], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fname;
+          a.click();
+          URL.revokeObjectURL(url);
+          statusEl.textContent = 'Downloaded ' + fname;
+        };
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 3: SCIENTIFIC & STANDARD CALCULATOR
+      // ----------------------------------------------------------------------
+      function mountCalculator(winObj, bodyEl) {
+        let expr = '';
+        let displayVal = '0';
+
+        const keys = [
+          { label: 'sin', type: 'sci' }, { label: 'cos', type: 'sci' }, { label: 'tan', type: 'sci' }, { label: '√', type: 'sci' }, { label: 'C', type: 'clr' },
+          { label: '(', type: 'sci' }, { label: ')', type: 'sci' }, { label: '^', type: 'sci' }, { label: '⌫', type: 'op' }, { label: '÷', type: 'op' },
+          { label: '7' }, { label: '8' }, { label: '9' }, { label: 'π', type: 'sci' }, { label: '×', type: 'op' },
+          { label: '4' }, { label: '5' }, { label: '6' }, { label: '%', type: 'sci' }, { label: '-', type: 'op' },
+          { label: '1' }, { label: '2' }, { label: '3' }, { label: '0' }, { label: '+', type: 'op' },
+          { label: '.', type: '' }, { label: '00', type: '' }, { label: 'ANS', type: 'sci' }, { label: '=', type: 'eq', span: 2 }
+        ];
+
+        bodyEl.innerHTML = `
+          <div class="calc-wrap">
+            <div class="calc-display">
+              <div class="calc-expr" id="${winObj.id}-expr"></div>
+              <div class="calc-val" id="${winObj.id}-val">0</div>
+            </div>
+            <div class="calc-grid" id="${winObj.id}-grid"></div>
+          </div>
+        `;
+
+        const exprEl = bodyEl.querySelector(`#${winObj.id}-expr`);
+        const valEl = bodyEl.querySelector(`#${winObj.id}-val`);
+        const gridEl = bodyEl.querySelector(`#${winObj.id}-grid`);
+        let lastAns = 0;
+
+        const evaluateSafe = (raw) => {
+          const sanitized = raw
+            .replace(/×/g, '*')
+            .replace(/÷/g, '/')
+            .replace(/\^/g, '**')
+            .replace(/π/g, 'Math.PI')
+            .replace(/√\(/g, 'Math.sqrt(')
+            .replace(/sin\(/g, 'Math.sin(')
+            .replace(/cos\(/g, 'Math.cos(')
+            .replace(/tan\(/g, 'Math.tan(');
+          if (!/^[0-9+\-*/().%\sMathPIEsqrtincoan]+$/.test(sanitized)) {
+            throw new Error('Invalid');
+          }
+          const res = Function('"use strict"; return (' + sanitized + ')')();
+          if (!Number.isFinite(res)) throw new Error('Math Error');
+          return Number(res.toFixed(10));
+        };
+
+        keys.forEach(k => {
+          const btn = document.createElement('button');
+          btn.className = 'calc-key ' + (k.type || '');
+          if (k.span) btn.style.gridColumn = `span ${k.span}`;
+          btn.textContent = k.label;
+          btn.onclick = () => {
+            if (k.label === 'C') {
+              expr = '';
+              displayVal = '0';
+            } else if (k.label === '⌫') {
+              expr = expr.slice(0, -1);
+              displayVal = expr || '0';
+            } else if (k.label === 'ANS') {
+              expr += String(lastAns);
+              displayVal = expr;
+            } else if (['sin', 'cos', 'tan', '√'].includes(k.label)) {
+              expr += k.label + '(';
+              displayVal = expr;
+            } else if (k.label === '=') {
+              try {
+                const ans = evaluateSafe(expr || displayVal);
+                exprEl.textContent = expr + ' =';
+                displayVal = String(ans);
+                lastAns = ans;
+                expr = String(ans);
+              } catch {
+                displayVal = 'Error';
+                expr = '';
+              }
+            } else {
+              expr += k.label;
+              displayVal = expr;
+            }
+            exprEl.textContent = expr;
+            valEl.textContent = displayVal;
+          };
+          gridEl.appendChild(btn);
+        });
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 4: PHOTO VIEWER (ZOOM & ROTATE)
+      // ----------------------------------------------------------------------
+      function mountPhotoViewer(winObj, bodyEl, launchData) {
+        let zoom = 1;
+        let rotation = 0;
+        const defaultImg = vfs.find(f => f.type === 'image')?.src || '';
+        let currentSrc = launchData.src || defaultImg;
+
+        bodyEl.innerHTML = `
+          <div class="app-toolbar">
+            <button class="app-btn primary" id="${winObj.id}-open">🖼️ Open Image</button>
+            <button class="app-btn" id="${winObj.id}-zin">🔍+ Zoom In</button>
+            <button class="app-btn" id="${winObj.id}-zout">🔍- Zoom Out</button>
+            <button class="app-btn" id="${winObj.id}-rotl">↺ Rotate Left</button>
+            <button class="app-btn" id="${winObj.id}-rotr">↻ Rotate Right</button>
+            <button class="app-btn" id="${winObj.id}-reset">Reset</button>
+          </div>
+          <div class="photo-stage">
+            <img id="${winObj.id}-img" src="${currentSrc}" alt="Preview" />
+          </div>
+          <div class="app-statusbar">
+            <span id="${winObj.id}-info">${escapeHtml(launchData.name || 'LuckOS_Emblem.png')}</span>
+            <span id="${winObj.id}-transform">Zoom: 100% | Rotation: 0°</span>
+          </div>
+        `;
+
+        const img = bodyEl.querySelector(`#${winObj.id}-img`);
+        const tLabel = bodyEl.querySelector(`#${winObj.id}-transform`);
+
+        const applyTransform = () => {
+          img.style.transform = `scale(${zoom}) rotate(${rotation}deg)`;
+          tLabel.textContent = `Zoom: ${Math.round(zoom * 100)}% | Rotation: ${rotation}°`;
+        };
+
+        bodyEl.querySelector(`#${winObj.id}-zin`).onclick = () => { zoom = Math.min(4, zoom + 0.25); applyTransform(); };
+        bodyEl.querySelector(`#${winObj.id}-zout`).onclick = () => { zoom = Math.max(0.25, zoom - 0.25); applyTransform(); };
+        bodyEl.querySelector(`#${winObj.id}-rotl`).onclick = () => { rotation = (rotation - 90) % 360; applyTransform(); };
+        bodyEl.querySelector(`#${winObj.id}-rotr`).onclick = () => { rotation = (rotation + 90) % 360; applyTransform(); };
+        bodyEl.querySelector(`#${winObj.id}-reset`).onclick = () => { zoom = 1; rotation = 0; applyTransform(); };
+        bodyEl.querySelector(`#${winObj.id}-open`).onclick = () => {
+          const inp = document.createElement('input');
+          inp.type = 'file';
+          inp.accept = 'image/*';
+          inp.onchange = (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            img.src = URL.createObjectURL(f);
+            bodyEl.querySelector(`#${winObj.id}-info`).textContent = f.name;
+            zoom = 1; rotation = 0; applyTransform();
+          };
+          inp.click();
+        };
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 5: MEDIA PLAYER (LOCAL AUDIO & VIDEO)
+      // ----------------------------------------------------------------------
+      function mountMediaPlayer(winObj, bodyEl, launchData) {
+        bodyEl.innerHTML = `
+          <div class="app-toolbar">
+            <button class="app-btn primary" id="${winObj.id}-pick">🎬 Open Audio / Video File</button>
+            <span style="font-size:0.76rem; color:#475569;">Supports MP3, WAV, OGG, MP4, WebM</span>
+          </div>
+          <div class="media-stage" id="${winObj.id}-stage">
+            <div style="font-size:3rem; margin-bottom:10px;">🎵</div>
+            <div style="font-weight:700; margin-bottom:4px;">LuckOS Media Player</div>
+            <div style="font-size:0.8rem; color:#94a3b8;">Select a local audio or video file to begin playback</div>
+          </div>
+        `;
+
+        const stage = bodyEl.querySelector(`#${winObj.id}-stage`);
+
+        const loadMedia = (src, name, mediaType) => {
+          if (mediaType === 'video') {
+            stage.innerHTML = `
+              <video src="${src}" controls autoplay style="max-width:100%; max-height:85%; border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.6);"></video>
+              <div style="margin-top:8px; font-size:0.8rem; color:#cbd5e1;">Now Playing: ${escapeHtml(name)}</div>
+            `;
+          } else {
+            stage.innerHTML = `
+              <div style="width:84px; height:84px; border-radius:50%; background:linear-gradient(135deg,#2563eb,#dc2626); display:flex; align-items:center; justify-content:center; font-size:2.4rem; margin-bottom:14px; box-shadow:0 0 30px rgba(124,58,237,0.6);">🎧</div>
+              <div style="font-weight:700; font-size:0.95rem; margin-bottom:12px;">${escapeHtml(name)}</div>
+              <audio src="${src}" controls autoplay style="width:min(380px, 90%);"></audio>
+            `;
+          }
+        };
+
+        if (launchData.src) {
+          loadMedia(launchData.src, launchData.name || 'Local Media', launchData.mediaType || 'audio');
+        }
+
+        bodyEl.querySelector(`#${winObj.id}-pick`).onclick = () => {
+          const inp = document.createElement('input');
+          inp.type = 'file';
+          inp.accept = 'audio/*,video/*';
+          inp.onchange = (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const url = URL.createObjectURL(f);
+            const type = f.type.startsWith('video/') ? 'video' : 'audio';
+            loadMedia(url, f.name, type);
+          };
+          inp.click();
+        };
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 6: PDF READER (WITH CHROMEBOOK POLICY FALLBACK)
+      // ----------------------------------------------------------------------
+      function mountPdfReader(winObj, bodyEl, launchData) {
+        let currentPdfUrl = launchData.src || '';
+        let currentPdfName = launchData.name || 'No Document Loaded';
+
+        const render = () => {
+          bodyEl.innerHTML = `
+            <div class="app-toolbar">
+              <button class="app-btn primary" id="${winObj.id}-open">📕 Open PDF File</button>
+              ${currentPdfUrl ? `<a class="app-btn" href="${currentPdfUrl}" target="_blank" rel="noopener" style="text-decoration:none;">↗ Open in Browser Tab</a>` : ''}
+              <span style="margin-left:auto; font-size:0.75rem; color:#475569;">${escapeHtml(currentPdfName)}</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; background:#1e293b;">
+              ${currentPdfUrl
+                ? `<iframe src="${currentPdfUrl}" style="width:100%; height:100%; border:none; flex:1;" title="PDF Document"></iframe>`
+                : `<div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#e2e8f0; padding:24px; text-align:center;">
+                    <div style="font-size:3rem; margin-bottom:10px;">📕</div>
+                    <h3 style="margin:0 0 6px;">LuckOS PDF Reader</h3>
+                    <p style="margin:0 0 14px; font-size:0.82rem; color:#94a3b8; max-width:360px;">Open any local PDF document from your Chromebook or PC. Includes a direct browser-tab fallback if school policies restrict embedded frames.</p>
+                    <button class="app-btn primary" id="${winObj.id}-open-center">Select Local PDF...</button>
+                  </div>`
+              }
+            </div>
+          `;
+
+          const pickPdf = () => {
+            const inp = document.createElement('input');
+            inp.type = 'file';
+            inp.accept = 'application/pdf,.pdf';
+            inp.onchange = (e) => {
+              const f = e.target.files[0];
+              if (!f) return;
+              currentPdfUrl = URL.createObjectURL(f);
+              currentPdfName = f.name;
+              render();
+            };
+            inp.click();
+          };
+
+          bodyEl.querySelector(`#${winObj.id}-open`).onclick = pickPdf;
+          const centerBtn = bodyEl.querySelector(`#${winObj.id}-open-center`);
+          if (centerBtn) centerBtn.onclick = pickPdf;
+        };
+
+        render();
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 7: LUCK ARCADE (3 BUILT-IN OFFLINE GAMES + GITHUB PAGES LAUNCHER)
+      // ----------------------------------------------------------------------
+      function mountArcade(winObj, bodyEl) {
+        let activeTab = 'snake';
+        let activeGameCleanup = null;
+
+        const switchTab = (tab) => {
+          if (activeGameCleanup) {
+            activeGameCleanup();
+            activeGameCleanup = null;
+          }
+          activeTab = tab;
+          render();
+        };
+
+        const render = () => {
+          bodyEl.innerHTML = `
+            <div class="arcade-tabs">
+              <button class="arcade-tab ${activeTab === 'snake' ? 'active' : ''}" data-tab="snake">🐍 Clover Snake</button>
+              <button class="arcade-tab ${activeTab === 'mines' ? 'active' : ''}" data-tab="mines">💣 Minesweeper</button>
+              <button class="arcade-tab ${activeTab === '2048' ? 'active' : ''}" data-tab="2048">🔢 2048</button>
+              <button class="arcade-tab ${activeTab === 'web' ? 'active' : ''}" data-tab="web">🌐 GitHub Pages Games</button>
+            </div>
+            <div class="game-arena" id="${winObj.id}-arena"></div>
+          `;
+
+          bodyEl.querySelectorAll('.arcade-tab').forEach(btn => {
+            btn.onclick = () => switchTab(btn.dataset.tab);
+          });
+
+          const arena = bodyEl.querySelector(`#${winObj.id}-arena`);
+          if (activeTab === 'snake') activeGameCleanup = initSnakeGame(arena);
+          if (activeTab === 'mines') initMinesweeperGame(arena);
+          if (activeTab === '2048') activeGameCleanup = init2048Game(arena);
+          if (activeTab === 'web') initWebLauncher(arena);
+        };
+
+        render();
+      }
+
+      // Built-in Offline Game 1: Clover Snake
+      function initSnakeGame(container) {
+        container.innerHTML = `
+          <div style="display:flex; align-items:center; gap:16px; margin-bottom:8px;">
+            <span style="font-weight:700; color:#93c5fd;">Score: <span id="snake-score">0</span></span>
+            <button class="app-btn primary" id="snake-restart">New Game</button>
+          </div>
+          <canvas id="snake-canvas" width="320" height="320" style="background:#090d16; border:2px solid #7c3aed; border-radius:8px;"></canvas>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button class="app-btn" data-dir="UP">▲</button>
+            <button class="app-btn" data-dir="LEFT">◀</button>
+            <button class="app-btn" data-dir="DOWN">▼</button>
+            <button class="app-btn" data-dir="RIGHT">▶</button>
+          </div>
+          <div style="font-size:0.72rem; color:#94a3b8; margin-top:4px;">Use Arrow Keys or Buttons</div>
+        `;
+
+        const canvas = container.querySelector('#snake-canvas');
+        const ctx = canvas.getContext('2d');
+        const grid = 16;
+        let snake = [{ x: 8, y: 8 }];
+        let dir = { x: 1, y: 0 };
+        let food = { x: 12, y: 8 };
+        let score = 0;
+        let gameOver = false;
+
+        const spawnFood = () => {
+          food = {
+            x: Math.floor(Math.random() * (canvas.width / grid)),
+            y: Math.floor(Math.random() * (canvas.height / grid))
+          };
+        };
+
+        const setDirection = (d) => {
+          if (d === 'UP' && dir.y === 0) dir = { x: 0, y: -1 };
+          if (d === 'DOWN' && dir.y === 0) dir = { x: 0, y: 1 };
+          if (d === 'LEFT' && dir.x === 0) dir = { x: -1, y: 0 };
+          if (d === 'RIGHT' && dir.x === 0) dir = { x: 1, y: 0 };
+        };
+
+        container.querySelectorAll('[data-dir]').forEach(b => {
+          b.onclick = () => setDirection(b.dataset.dir);
+        });
+
+        const keyHandler = (e) => {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            if (e.key === 'ArrowUp') setDirection('UP');
+            if (e.key === 'ArrowDown') setDirection('DOWN');
+            if (e.key === 'ArrowLeft') setDirection('LEFT');
+            if (e.key === 'ArrowRight') setDirection('RIGHT');
+          }
+        };
+        window.addEventListener('keydown', keyHandler);
+
+        const reset = () => {
+          snake = [{ x: 8, y: 8 }];
+          dir = { x: 1, y: 0 };
+          score = 0;
+          gameOver = false;
+          container.querySelector('#snake-score').textContent = '0';
+          spawnFood();
+        };
+        container.querySelector('#snake-restart').onclick = reset;
+
+        const loop = setInterval(() => {
+          if (gameOver) return;
+          const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+          const maxCell = canvas.width / grid;
+
+          if (head.x < 0 || head.y < 0 || head.x >= maxCell || head.y >= maxCell ||
+              snake.some(s => s.x === head.x && s.y === head.y)) {
+            gameOver = true;
+            ctx.fillStyle = 'rgba(15,23,42,0.78)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#f87171';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Game Over!', canvas.width / 2, canvas.height / 2);
+            return;
+          }
+
+          snake.unshift(head);
+          if (head.x === food.x && head.y === food.y) {
+            score += 10;
+            container.querySelector('#snake-score').textContent = String(score);
+            spawnFood();
+          } else {
+            snake.pop();
+          }
+
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Draw Red Clover Apple
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(food.x * grid + grid / 2, food.y * grid + grid / 2, grid / 2 - 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw Blue/Purple Snake
+          snake.forEach((seg, i) => {
+            ctx.fillStyle = i === 0 ? '#ffffff' : (i % 2 === 0 ? '#3b82f6' : '#8b5cf6');
+            ctx.fillRect(seg.x * grid + 1, seg.y * grid + 1, grid - 2, grid - 2);
+          });
+        }, 130);
+
+        return () => {
+          clearInterval(loop);
+          window.removeEventListener('keydown', keyHandler);
+        };
+      }
+
+      // Built-in Offline Game 2: Minesweeper (9x9, 10 Mines)
+      function initMinesweeperGame(container) {
+        const size = 9, minesCount = 10;
+        let board = [], revealed = [], flagged = [], over = false;
+
+        const setup = () => {
+          board = Array.from({ length: size }, () => Array(size).fill(0));
+          revealed = Array.from({ length: size }, () => Array(size).fill(false));
+          flagged = Array.from({ length: size }, () => Array(size).fill(false));
+          over = false;
+
+          let placed = 0;
+          while (placed < minesCount) {
+            const r = Math.floor(Math.random() * size);
+            const c = Math.floor(Math.random() * size);
+            if (board[r][c] !== -1) {
+              board[r][c] = -1;
+              placed++;
+            }
+          }
+
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (board[r][c] === -1) continue;
+              let cnt = 0;
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  const nr = r + dr, nc = c + dc;
+                  if (nr >= 0 && nr < size && nc >= 0 && nc < size && board[nr][nc] === -1) cnt++;
+                }
+              }
+              board[r][c] = cnt;
+            }
+          }
+          draw();
+        };
+
+        const revealCell = (r, c) => {
+          if (over || revealed[r][c] || flagged[r][c]) return;
+          revealed[r][c] = true;
+          if (board[r][c] === -1) {
+            over = true;
+            for (let i = 0; i < size; i++) {
+              for (let j = 0; j < size; j++) {
+                if (board[i][j] === -1) revealed[i][j] = true;
+              }
+            }
+            draw('Boom! Hit a mine.');
+            return;
+          }
+          if (board[r][c] === 0) {
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < size && nc >= 0 && nc < size) revealCell(nr, nc);
+              }
+            }
+          }
+          const unrevealedSafe = revealed.flat().filter((v, idx) => !v && board[Math.floor(idx / size)][idx % size] !== -1).length;
+          if (unrevealedSafe === 0) {
+            over = true;
+            draw('You Cleared the Board!');
+          } else {
+            draw();
+          }
+        };
+
+        const draw = (statusMsg = 'Left-click to dig • Right-click to flag') => {
+          container.innerHTML = `
+            <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px;">
+              <span style="font-size:0.82rem; font-weight:700; color:#93c5fd;">${statusMsg}</span>
+              <button class="app-btn primary" id="ms-reset">Reset</button>
+            </div>
+            <div class="ms-grid" id="ms-grid"></div>
+          `;
+          container.querySelector('#ms-reset').onclick = setup;
+          const grid = container.querySelector('#ms-grid');
+          const colors = ['', '#1d4ed8', '#15803d', '#dc2626', '#6d28d9', '#991b1b'];
+
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              const cell = document.createElement('div');
+              cell.className = 'ms-cell' + (revealed[r][c] ? ' revealed' : '') + (revealed[r][c] && board[r][c] === -1 ? ' mine' : '');
+              if (revealed[r][c]) {
+                if (board[r][c] === -1) cell.textContent = '💣';
+                else if (board[r][c] > 0) {
+                  cell.textContent = board[r][c];
+                  cell.style.color = colors[board[r][c]] || '#0f172a';
+                }
+              } else if (flagged[r][c]) {
+                cell.textContent = '🚩';
+              }
+              cell.onclick = () => revealCell(r, c);
+              cell.oncontextmenu = (e) => {
+                e.preventDefault();
+                if (!over && !revealed[r][c]) {
+                  flagged[r][c] = !flagged[r][c];
+                  draw();
+                }
+              };
+              grid.appendChild(cell);
+            }
+          }
+        };
+
+        setup();
+      }
+
+      // Built-in Offline Game 3: 2048
+      function init2048Game(container) {
+        let grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+        let score = 0;
+
+        const addRandom = () => {
+          const empty = [];
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              if (grid[r][c] === 0) empty.push([r, c]);
+            }
+          }
+          if (empty.length) {
+            const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+            grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+          }
+        };
+
+        const slideRow = (row) => {
+          let arr = row.filter(v => v !== 0);
+          for (let i = 0; i < arr.length - 1; i++) {
+            if (arr[i] === arr[i + 1]) {
+              arr[i] *= 2;
+              score += arr[i];
+              arr[i + 1] = 0;
+            }
+          }
+          arr = arr.filter(v => v !== 0);
+          while (arr.length < 4) arr.push(0);
+          return arr;
+        };
+
+        const move = (dir) => {
+          const prev = JSON.stringify(grid);
+          if (dir === 'LEFT') {
+            grid = grid.map(r => slideRow(r));
+          } else if (dir === 'RIGHT') {
+            grid = grid.map(r => slideRow([...r].reverse()).reverse());
+          } else if (dir === 'UP') {
+            for (let c = 0; c < 4; c++) {
+              const col = slideRow([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+              for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+            }
+          } else if (dir === 'DOWN') {
+            for (let c = 0; c < 4; c++) {
+              const col = slideRow([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]).reverse();
+              for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+            }
+          }
+          if (JSON.stringify(grid) !== prev) {
+            addRandom();
+            renderBoard();
+          }
+        };
+
+        const tileColor = (v) => {
+          const map = {
+            2: '#1e3a8a', 4: '#2563eb', 8: '#5b21b6', 16: '#7c3aed',
+            32: '#b91c1c', 64: '#dc2626', 128: '#0284c7', 256: '#9333ea',
+            512: '#e11d48', 1024: '#1d4ed8', 2048: '#f59e0b'
+          };
+          return map[v] || '#334155';
+        };
+
+        const renderBoard = () => {
+          container.innerHTML = `
+            <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px;">
+              <span style="font-weight:700; color:#93c5fd;">Score: ${score}</span>
+              <button class="app-btn primary" id="g2048-new">New Game</button>
+            </div>
+            <div class="g2048-grid" id="g2048-cells"></div>
+            <div style="display:flex; gap:6px; margin-top:10px;">
+              <button class="app-btn" data-m="UP">▲</button>
+              <button class="app-btn" data-m="LEFT">◀</button>
+              <button class="app-btn" data-m="DOWN">▼</button>
+              <button class="app-btn" data-m="RIGHT">▶</button>
+            </div>
+          `;
+          container.querySelector('#g2048-new').onclick = () => {
+            grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+            score = 0;
+            addRandom(); addRandom();
+            renderBoard();
+          };
+          container.querySelectorAll('[data-m]').forEach(b => {
+            b.onclick = () => move(b.dataset.m);
+          });
+          const cells = container.querySelector('#g2048-cells');
+          grid.flat().forEach(val => {
+            const d = document.createElement('div');
+            d.className = 'g2048-tile';
+            d.style.background = tileColor(val);
+            d.textContent = val || '';
+            cells.appendChild(d);
+          });
+        };
+
+        const keyHandler = (e) => {
+          if (e.key === 'ArrowLeft') move('LEFT');
+          if (e.key === 'ArrowRight') move('RIGHT');
+          if (e.key === 'ArrowUp') move('UP');
+          if (e.key === 'ArrowDown') move('DOWN');
+        };
+        window.addEventListener('keydown', keyHandler);
+
+        addRandom();
+        addRandom();
+        renderBoard();
+
+        return () => window.removeEventListener('keydown', keyHandler);
+      }
+
+      // GitHub Pages External Game Launcher with Fallback
+      function initWebLauncher(container) {
+        let activeUrl = '';
+        let activeTitle = '';
+
+        const render = () => {
+          if (activeUrl) {
+            container.innerHTML = `
+              <div style="width:100%; display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; gap:8px;">
+                <button class="app-btn" id="web-back">&larr; Back to Library</button>
+                <span style="font-size:0.8rem; font-weight:700;">${escapeHtml(activeTitle)}</span>
+                <a class="app-btn primary" href="${escapeHtml(activeUrl)}" target="_blank" rel="noopener" style="text-decoration:none;">↗ Open in New Tab</a>
+              </div>
+              <div style="font-size:0.72rem; color:#94a3b8; margin-bottom:6px;">
+                If the game blocks embedding on school Chromebooks, click <strong>Open in New Tab</strong> above.
+              </div>
+              <iframe src="${escapeHtml(activeUrl)}" style="width:100%; flex:1; border:2px solid #4f46e5; border-radius:8px; background:#ffffff;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+            `;
+            container.querySelector('#web-back').onclick = () => {
+              activeUrl = '';
+              render();
+            };
+            return;
+          }
+
+          container.innerHTML = `
+            <div style="width:100%; max-width:520px; display:flex; flex-direction:column; gap:12px;">
+              <div style="background:#1e293b; padding:12px; border-radius:10px; border:1px solid #334155;">
+                <div style="font-weight:700; font-size:0.88rem; margin-bottom:8px; color:#93c5fd;">Add GitHub Pages Game Link</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <input type="text" id="gh-game-title" placeholder="Game Name (e.g. Slope)" style="flex:1; min-width:130px; padding:6px 10px; border-radius:6px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:0.8rem;" />
+                  <input type="url" id="gh-game-url" placeholder="https://username.github.io/game/" style="flex:2; min-width:180px; padding:6px 10px; border-radius:6px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:0.8rem;" />
+                  <button class="app-btn primary" id="gh-game-add">+ Add</button>
+                </div>
+              </div>
+              <div id="gh-game-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+          `;
+
+          container.querySelector('#gh-game-add').onclick = () => {
+            const title = container.querySelector('#gh-game-title').value.trim();
+            const url = container.querySelector('#gh-game-url').value.trim();
+            if (!title || !url.startsWith('http')) {
+              notify('Invalid Game Link', 'Please enter a valid game title and https:// URL.');
+              return;
+            }
+            savedGames.unshift({ title, url });
+            saveState();
+            render();
+          };
+
+          const list = container.querySelector('#gh-game-list');
+          savedGames.forEach((g, idx) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:10px 12px; border-radius:8px; border:1px solid #334155; gap:8px;';
+            row.innerHTML = `
+              <div style="overflow:hidden;">
+                <div style="font-weight:700; font-size:0.85rem;">🎮 ${escapeHtml(g.title)}</div>
+                <div style="font-size:0.7rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(g.url)}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button class="app-btn primary" data-play="${idx}">Play</button>
+                <a class="app-btn" href="${escapeHtml(g.url)}" target="_blank" rel="noopener" style="text-decoration:none;">↗</a>
+                <button class="app-btn danger" data-del="${idx}">✕</button>
+              </div>
+            `;
+            row.querySelector('[data-play]').onclick = () => {
+              activeUrl = g.url;
+              activeTitle = g.title;
+              render();
+            };
+            row.querySelector('[data-del]').onclick = () => {
+              savedGames.splice(idx, 1);
+              saveState();
+              render();
+            };
+            list.appendChild(row);
+          });
+        };
+
+        render();
+      }
+
+      // ----------------------------------------------------------------------
+      // APP 8: SETTINGS & PERSONALIZATION
+      // ----------------------------------------------------------------------
+      function mountSettings(winObj, bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="settings-body">
+            <div class="settings-card">
+              <h4>🎨 Color Theme (Blue, White, Red &amp; Purple)</h4>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="app-btn ${settings.theme === 'default' ? 'primary' : ''}" data-theme="default">Royal Clover (Default)</button>
+                <button class="app-btn ${settings.theme === 'frost' ? 'primary' : ''}" data-theme="frost">Frost White &amp; Violet</button>
+                <button class="app-btn ${settings.theme === 'crimson' ? 'primary' : ''}" data-theme="crimson">Midnight Purple &amp; Red</button>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h4>🖼️ Desktop Wallpaper</h4>
+              <div class="wallpaper-grid" id="${winObj.id}-wp-grid"></div>
+              <div style="margin-top:10px; display:flex; gap:8px;">
+                <button class="app-btn primary" id="${winObj.id}-wp-upload">Upload Custom Wallpaper...</button>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h4>⚡ System &amp; Version Info</h4>
+              <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; margin-bottom:10px; cursor:pointer;">
+                <input type="checkbox" id="${winObj.id}-skip-boot" ${settings.skipBoot ? 'checked' : ''} />
+                <span>Skip animated startup screen on next boot</span>
+              </label>
+              <div style="font-size:0.78rem; color:#475569; margin-bottom:10px;">
+                <strong>Build Version:</strong> ${BUILD_VERSION} &bull; <strong>Auto-Update Interval:</strong> 45s
+              </div>
+              <button class="app-btn danger" id="${winObj.id}-reset-os">Factory Reset LuckOS Data</button>
+            </div>
+          </div>
+        `;
+
+        bodyEl.querySelectorAll('[data-theme]').forEach(btn => {
+          btn.onclick = () => {
+            settings.theme = btn.dataset.theme;
+            applyVisualPreferences();
+            saveState();
+            mountSettings(winObj, bodyEl);
+          };
+        });
+
+        const wpGrid = bodyEl.querySelector(`#${winObj.id}-wp-grid`);
+        WALLPAPERS.forEach((wp, idx) => {
+          const swatch = document.createElement('div');
+          swatch.className = 'wp-swatch';
+          swatch.style.background = wp.css;
+          swatch.title = wp.name;
+          swatch.onclick = () => {
+            settings.customWallpaper = null;
+            settings.wallpaperIndex = idx;
+            applyVisualPreferences();
+            saveState();
+          };
+          wpGrid.appendChild(swatch);
+        });
+
+        bodyEl.querySelector(`#${winObj.id}-wp-upload`).onclick = () => {
+          const inp = document.createElement('input');
+          inp.type = 'file';
+          inp.accept = 'image/*';
+          inp.onchange = (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              settings.customWallpaper = reader.result;
+              applyVisualPreferences();
+              saveState();
+              notify('Wallpaper Updated', 'Custom wallpaper saved locally.');
+            };
+            reader.readAsDataURL(f);
+          };
+          inp.click();
+        };
+
+        bodyEl.querySelector(`#${winObj.id}-skip-boot`).onchange = (e) => {
+          settings.skipBoot = e.target.checked;
+          saveState();
+        };
+
+        bodyEl.querySelector(`#${winObj.id}-reset-os`).onclick = () => {
+          localStorage.removeItem('luckos_settings');
+          localStorage.removeItem('luckos_vfs');
+          localStorage.removeItem('luckos_games');
+          notify('Reset Complete', 'Reloading LuckOS defaults...');
+          setTimeout(() => location.reload(), 800);
+        };
+      }
+
+      // ======================================================================
+      // AUTOMATIC 45-SECOND VERSION CHECKER (GITHUB PAGES SAFE)
+      // ======================================================================
+      function startAutoUpdateMonitor() {
+        setInterval(async () => {
+          try {
+            const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && data.version && data.version !== BUILD_VERSION) {
+              const alreadyReloaded = sessionStorage.getItem('luckos_reloaded_ver');
+              if (alreadyReloaded === data.version) return;
+
+              const unsaved = windows.some(w => w.hasUnsavedWork);
+              if (unsaved) {
+                notify('Update Available (' + data.version + ')', 'Please save your open Notepad document before reloading.');
+              } else {
+                sessionStorage.setItem('luckos_reloaded_ver', data.version);
+                notify('Updating LuckOS...', `New build ${data.version} detected. Reloading...`);
+                setTimeout(() => location.reload(), 1500);
+              }
+            }
+          } catch {
+            // Silently ignore when running offline or without version.json
+          }
+        }, 45000);
+      }
+
+      // ======================================================================
+      // SYSTEM CONTROLS & HELPERS
+      // ======================================================================
+      function cycleWallpaper() {
+        settings.customWallpaper = null;
+        settings.wallpaperIndex = (settings.wallpaperIndex + 1) % WALLPAPERS.length;
+        applyVisualPreferences();
+        saveState();
+      }
+
+      function lockScreen() {
+        toggleStartMenu(false);
+        const bootEl = document.getElementById('boot-screen');
+        document.getElementById('boot-progress').style.width = '100%';
+        document.getElementById('boot-status').textContent = 'Workstation Locked — Click to Unlock';
+        document.getElementById('boot-skip-btn').textContent = 'Unlock LuckOS →';
+        bootEl.classList.remove('hidden');
+      }
+
+      function restartOS() {
+        toggleStartMenu(false);
+        settings.skipBoot = false;
+        const bootEl = document.getElementById('boot-screen');
+        document.getElementById('boot-progress').style.width = '0%';
+        document.getElementById('boot-skip-btn').textContent = 'Skip Startup →';
+        bootEl.classList.remove('hidden');
+        runBootSequence();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(1) + ' MB';
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+
+      return {
+        openApp,
+        toggleStartMenu,
+        triggerLocalPicker,
+        cycleWallpaper,
+        lockScreen,
+        restartOS
+      };
+    })();
+  </script>
+</body>
+</html>
